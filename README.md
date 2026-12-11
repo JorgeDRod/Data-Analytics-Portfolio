@@ -1,36 +1,34 @@
-# Global Tech Layoffs — SQL Data Cleaning Project
+# Global Tech Layoffs — End-to-End SQL Data Cleaning & Exploratory Analysis
 
 ## Project Overview
-This project transforms a raw, unstandardized dataset of global company layoffs (`world_layoffs`) into a clean, analysis-ready table using **MySQL**. Raw operational data often contains duplicate entries, inconsistent text formatting, incorrect data types, and missing values that skew downstream reporting.
+An end-to-end MySQL analysis of global workforce layoffs (`world_layoffs`). The project transforms messy, raw layoff records into a standardized table and queries the cleaned dataset to uncover high-impact companies, affected industries, geographic concentration, and multi-year layoff trends.
 
-## Data Cleaning Workflow
+---
 
-1. **Staging Environment Setup**
-   - Created `layoffs_staging` and `layoffs_staging2` tables to preserve the integrity of the raw `layoffs` table throughout the transformation pipeline.
+## Repository Contents
+1. **`world_layoffs_data_cleaning.sql`** — Deduplicates records, standardizes text and date types, imputes missing industry values, and removes unusable nulls into `layoffs_staging2`.
+2. **`world_layoffs_eda.sql`** — Queries `layoffs_staging2` to evaluate layoff volume across companies, sectors, countries, and rolling monthly timelines.
 
-2. **Duplicate Removal**
-   - Used a Common Table Expression (CTE) paired with `ROW_NUMBER() OVER(PARTITION BY ...)` across all columns to flag exact duplicate records (`row_num > 1`) and safely purged them from the staging table.
+---
 
-3. **Data Standardization**
-   - **Company Names:** Removed leading and trailing whitespace using `TRIM()`.
-   - **Industry Labels:** Consolidated inconsistent variations (e.g., `Crypto`, `Crypto Currency`, `CryptoCurrency`) into a single `Crypto` category.
-   - **Country Names:** Stripped trailing punctuation (`United States.`) using `TRIM(TRAILING '.' FROM country)`.
-   - **Date Formatting:** Converted text-formatted dates (`%m/%d/%Y`) into proper SQL `DATE` types using `STR_TO_DATE()` and `ALTER TABLE ... MODIFY COLUMN`.
+## Phase 1: Data Cleaning (`world_layoffs_data_cleaning.sql`)
+- **Staging Pipeline:** Built `layoffs_staging` and `layoffs_staging2` to protect raw source data during transformations.
+- **Deduplication:** Flagged and deleted duplicate entries using `ROW_NUMBER() OVER(PARTITION BY ...)` inside a Common Table Expression (CTE).
+- **Standardization:** Trimmed whitespace (`TRIM()`), unified inconsistent industry names (`Crypto`), stripped trailing punctuation from countries (`United States.`), and converted string dates into `DATE` format (`STR_TO_DATE()` + `ALTER TABLE`).
+- **Null Imputation & Filtering:** Backfilled missing `industry` values via self-joins on matching company records and dropped rows missing both `total_laid_off` and `percentage_laid_off`.
 
-4. **Handling Null & Blank Values**
-   - Converted empty strings (`''`) in the `industry` column to `NULL` for consistent querying.
-   - Populated missing `industry` values (such as Airbnb) using a self-join (`JOIN layoffs_staging2 t1 ON t1.company = t2.company`) to reference complete records from the same company.
-   - Removed rows where both `total_laid_off` and `percentage_laid_off` were `NULL`, as they contained no measurable layoff metrics for analysis.
+---
 
-5. **Schema Cleanup**
-   - Dropped the temporary helper column (`row_num`) via `ALTER TABLE ... DROP COLUMN` to finalize the clean dataset.
+## Phase 2: Exploratory Data Analysis (`world_layoffs_eda.sql`)
+- **Company & Closure Impact:** Identified single-event peak layoffs (`MAX(total_laid_off)`), cumulative layoffs per company (`SUM()`), and companies that experienced 100% workforce reductions (`percentage_laid_off = 1`).
+- **Sector & Geographic Breakdown:** Ranked total layoffs by `industry` and `country` to pinpoint the hardest-hit markets.
+- **Time-Series & Rolling Totals:** Extracted monthly layoff totals (`SUBSTRING(date, 1, 7)`) and calculated cumulative month-over-month layoffs using a window sum (`SUM(total_off) OVER(ORDER BY MONTH)`).
+- **Annual Top-5 Leaderboard:** Chained multiple CTEs with `DENSE_RANK() OVER(PARTITION BY years ORDER BY total_laid_off DESC)` to rank the top 5 companies with the largest layoffs each year.
+
+---
 
 ## Key SQL Skills Demonstrated
-- **Window Functions:** `ROW_NUMBER()`, `PARTITION BY`
-- **CTEs & Subqueries:** `WITH` clauses for duplicate detection
-- **Joins:** Self-joins for missing-value imputation
-- **DDL & DML Operations:** `CREATE TABLE`, `ALTER TABLE`, `INSERT INTO`, `UPDATE`, `DELETE`
-- **String & Date Functions:** `TRIM()`, `STR_TO_DATE()`, `LIKE`
-
-## Files in This Repository
-- `world_layoffs_data_cleaning.sql` — Complete, commented MySQL data cleaning script.
+- **Window Functions:** `ROW_NUMBER()`, `DENSE_RANK()`, running `SUM() OVER()`
+- **Multi-CTE Pipelines:** Chained `WITH` clauses for ranking and time-series aggregation
+- **Joins & Data Manipulation:** Self-joins, `UPDATE`, `DELETE`, `INSERT INTO`
+- **Schema & Type Management:** `CREATE TABLE`, `ALTER TABLE`, `STR_TO_DATE()`, `SUBSTRING()`
